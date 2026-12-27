@@ -4,6 +4,7 @@ import { YoutubeExtractor } from 'discord-player-youtubei';
 import { Client } from 'discord.js';
 import ffmpegPath from 'ffmpeg-static';
 import { createYoutubeStream } from '../media/youtube/stream';
+import { logger } from '../logger';
 import { handleEmptyQueue, handlePlayerStart } from './ui';
 
 export interface SetupPlayerDependencies {
@@ -53,8 +54,8 @@ export const setupPlayer = createPlayerSetup({
     createYoutubeStream,
     handlePlayerStart,
     handleEmptyQueue,
-    log: message => console.log(message),
-    error: message => console.error(message),
-    warn: message => console.warn(message),
+    log: message => logger.success(message),
+    error: message => logger.error(message),
+    warn: message => logger.warn(message),
 });
 /* node:coverage enable */

@@ -23,11 +23,12 @@ message buttons for controlling music playback in voice channels.
 ## Tech Stack
 
 -   Node.js
--   TypeScript
+-   TypeScript 7
 -   discord.js v14
 -   discord-player v7
 -   @discord-player/extractor
--   discord-player-youtubei v3 beta
+-   discord-player-youtubei v3
+-   bgutils-js, googlevideo, and simple-ytdl-core
 -   mediaplex
 -   @snazzah/davey for Discord DAVE voice encryption
 -   yt-dlp playback via youtube-dl-exec
@@ -54,7 +55,7 @@ npm install
 ```
 
 `youtube-dl-exec` checks for Python during installation even though it downloads
-a standalone binary. If Python 3.9+ is not installed, set
+a standalone binary. If Python 3.11+ is not installed, set
 `YOUTUBE_DL_SKIP_PYTHON_CHECK=1` in the installation shell before running
 `npm install`. This is an install-time variable, not a value loaded from `.env`.
 
@@ -88,6 +89,7 @@ YOUTUBE_STARTUP_TIMEOUT_MS=12000
 YOUTUBE_TOTAL_TIMEOUT_MS=25000
 YOUTUBE_PLAYLIST_TIMEOUT_MS=30000
 PERFORMANCE_LOGGING=true
+LOG_LEVEL=info
 ```
 
 ### How to get these values
@@ -111,6 +113,8 @@ PERFORMANCE_LOGGING=true
     attempt, from `5000` to `60000` milliseconds.
 -   PERFORMANCE_LOGGING -- print command, resolver, and stream startup timings.
     Set it to `0` or `false` to disable timing logs.
+-   LOG_LEVEL -- set it to `debug` to print stack traces and diagnostic details
+    alongside regular logs.
 
 ## Install the Discord Application
 
@@ -222,6 +226,7 @@ src/
 ├── player/       # Player setup, queue actions, controls, and messages
 ├── deploy.ts     # Global command deployment
 ├── index.ts      # Runtime entry point
+├── logger.ts     # Startup summaries and structured terminal logs
 └── performance.ts
 ```
 
@@ -232,6 +237,8 @@ runtime coordination is internal to `src/media/youtube`.
 
 -   FFmpeg is automatically provided via ffmpeg-static.
 -   YouTube account credentials and cookies are not used.
+-   @snazzah/davey is pinned to 0.1.x because discord-voip 7.2.0 requires the
+    pre-0.2 DAVE session API.
 
 ## License
 

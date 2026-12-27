@@ -1,6 +1,6 @@
 import youtubeDl, { Flags } from 'youtube-dl-exec';
 
-const youtubeDlModule = youtubeDl as typeof youtubeDl & {
+const youtubeDlModule = youtubeDl as unknown as typeof youtubeDl & {
     args: (flags: Flags) => string[];
     constants: { YOUTUBE_DL_PATH: string };
 };

@@ -29,3 +29,32 @@ test('Spotify matching rejects weak identity and implausible duration', () => {
         title: 'Beyonce Halo', author: 'Beyonce', durationMS: 300000,
     })), null);
 });
+
+test('Spotify matching accepts a collaboration when YouTube credits one artist', () => {
+    const collab = { title: 'Жучий флекс', author: 'Платина, PLOHOYPAREN', durationMS: 114000 };
+    const singleArtist = getSpotifyMatchScore(asTrack(collab), asTrack({
+        title: 'Платина - Жучий флекс', author: 'Платина', durationMS: 114000,
+    }));
+    const fullCredits = getSpotifyMatchScore(asTrack(collab), asTrack({
+        title: 'Платина & PLOHOYPAREN - Жучий флекс', author: 'Платина', durationMS: 114000,
+    }));
+    assert.ok(singleArtist !== null && singleArtist > 0.8);
+    assert.ok(fullCredits !== null && singleArtist !== null && fullCredits > singleArtist);
+});
+
+test('Spotify matching accepts artist spelling with different spacing', () => {
+    const score = getSpotifyMatchScore(asTrack({
+        title: 'Жучий флекс', author: 'PLOHOYPAREN', durationMS: 114000,
+    }), asTrack({
+        title: 'PLOHOY PAREN - Жучий флекс', author: 'PLOHOY PAREN', durationMS: 114000,
+    }));
+    assert.ok(score !== null && score > 0.9);
+});
+
+test('Spotify matching rejects a collaboration without any matching artist', () => {
+    assert.equal(getSpotifyMatchScore(asTrack({
+        title: 'Жучий флекс', author: 'Платина, PLOHOYPAREN', durationMS: 114000,
+    }), asTrack({
+        title: 'Someone Else - Жучий флекс', author: 'Someone Else', durationMS: 114000,
+    })), null);
+});
