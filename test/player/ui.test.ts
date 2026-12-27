@@ -66,22 +66,22 @@ test('player controls have stable IDs and reflect pause and repeat states', () =
     const idle = createPlayerControls(asQueue(queue())).toJSON().components as ButtonData[];
     assert.deepEqual(idle.map(button => button.custom_id), Object.values(playerControlIds));
     assert.equal(idle[1].label, '⏸');
-    assert.equal(idle[3].label, '🔁 Off');
+    assert.equal(idle[3].label, '⟳');
     assert.equal(idle[3].style, 2);
 
     const active = createPlayerControls(asQueue(queue(true, 1))).toJSON().components as ButtonData[];
     assert.equal(active[1].label, '▶');
-    assert.equal(active[3].label, '🔂 Track');
+    assert.equal(active[3].label, '↻ 1');
     assert.equal(active[3].style, 1);
 });
 
-test('player controls show the looping album or playlist name', () => {
+test('player controls show the collection loop state', () => {
     const album = makePlaylist();
     const albumQueue = queue(false, 0, {
         collectionLoop: { key: 'spotify:album-id', playlist: album },
     });
     const albumButton = (createPlayerControls(asQueue(albumQueue)).toJSON().components as ButtonData[])[3];
-    assert.equal(albumButton.label, '🔁 Album');
+    assert.equal(albumButton.label, '↻ ∞');
     assert.equal(albumButton.style, 1);
 
     const playlist = makePlaylist('playlist');
@@ -89,7 +89,8 @@ test('player controls show the looping album or playlist name', () => {
         collectionLoop: { key: 'spotify:playlist-id', playlist },
     });
     const playlistButton = (createPlayerControls(asQueue(playlistQueue)).toJSON().components as ButtonData[])[3];
-    assert.equal(playlistButton.label, '🔁 Playlist');
+    assert.equal(playlistButton.label, '↻ ∞');
+    assert.equal(playlistButton.style, 1);
 });
 
 test('now-playing embed shows the active repeat mode', () => {

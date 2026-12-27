@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { MessageFlags } = require('discord.js') as typeof import('discord.js');
 
 const { createInteractionHandler } = require('../../dist/bot/interactionHandler') as typeof import('../../src/bot/interactionHandler');
 const { playerControlIds } = require('../../dist/player/ui') as typeof import('../../src/player/ui');
@@ -92,15 +93,52 @@ const button = (customId: string) => {
     return interaction;
 };
 
+test('commands ignore already acknowledged interactions without replying or logging', async () => {
+    const errors: unknown[] = [];
+    const harness = createHarness({ cycleRepeat: () => { throw Object.assign(new Error('Unknown interaction'), { code: 10062 }); } });
+    const interaction = command('repeat');
+    const originalError = console.error;
+    console.error = (...args: unknown[]) => { errors.push(args); };
+    try {
+        await harness.invoke(interaction);
+    } finally {
+        console.error = originalError;
+    }
+    assert.deepEqual(interaction.calls, []);
+    assert.deepEqual(errors, []);
+});
+
+test('buttons ignore already acknowledged interactions without replying or logging', async () => {
+    const errors: unknown[] = [];
+    const harness = createHarness({}, { currentTrack: { title: 'Song' } });
+    const interaction = button(playerControlIds.repeat);
+    let updates = 0;
+    interaction.update = async () => {
+        updates++;
+        throw Object.assign(new Error('Unknown interaction'), { code: 10062 });
+    };
+    const originalError = console.error;
+    console.error = (...args: unknown[]) => { errors.push(args); };
+    try {
+        await harness.invoke(interaction);
+    } finally {
+        console.error = originalError;
+    }
+    assert.equal(updates, 1);
+    assert.deepEqual(interaction.calls, []);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(harness.calls.at(-1), ['timing', `button.${playerControlIds.repeat}`, 50, 'ignored']);
+});
+
 test('interaction routing rejects DMs and acknowledges unknown commands ephemerally', async () => {
     const harness = createHarness();
     const dm = command('pause', null);
     await harness.invoke(dm);
-    assert.deepEqual(dm.calls[0], ['reply', { content: 'This command is only available in a server', ephemeral: true }]);
+    assert.deepEqual(dm.calls[0], ['reply', { content: 'This command is only available in a server', flags: MessageFlags.Ephemeral }]);
 
     const unknown = command('mystery');
     await harness.invoke(unknown);
-    assert.deepEqual(unknown.calls[0], ['reply', { content: 'Unknown command', ephemeral: true }]);
+    assert.deepEqual(unknown.calls[0], ['reply', { content: 'Unknown command', flags: MessageFlags.Ephemeral }]);
 });
 
 test('interaction routing defers play and previous commands before work', async () => {
@@ -113,7 +151,7 @@ test('interaction routing defers play and previous commands before work', async 
     const previous = command('previous');
     await harness.invoke(previous);
     assert.deepEqual(previous.calls, [
-        ['deferReply', { ephemeral: true }],
+        ['deferReply', { flags: MessageFlags.Ephemeral }],
         ['editReply', 'ok'],
     ]);
 });
@@ -130,7 +168,7 @@ test('button routing updates controls and acknowledges action failures', async (
     await failedHarness.invoke(skip);
     assert.deepEqual(skip.calls, [
         ['deferUpdate'],
-        ['followUp', { content: 'cannot skip', ephemeral: true }],
+        ['followUp', { content: 'cannot skip', flags: MessageFlags.Ephemeral }],
     ]);
 });
 
@@ -138,7 +176,7 @@ test('repeat command and button cycle modes and refresh the now-playing embed', 
     const harness = createHarness();
     const repeat = command('repeat');
     await harness.invoke(repeat);
-    assert.deepEqual(repeat.calls, [['reply', { content: 'ok', ephemeral: true }]]);
+    assert.deepEqual(repeat.calls, [['reply', { content: 'ok', flags: MessageFlags.Ephemeral }]]);
     assert.equal(harness.calls[0]?.[0], 'repeat');
 
     const buttonHarness = createHarness({}, { currentTrack: { title: 'Song' } });
@@ -197,6 +235,6 @@ test('button exceptions are acknowledged and logged with failed timing', async (
     } finally {
         console.error = originalError;
     }
-    assert.deepEqual(interaction.calls[0], ['reply', { content: 'Unable to process this control', ephemeral: true }]);
+    assert.deepEqual(interaction.calls[0], ['reply', { content: 'Unable to process this control', flags: MessageFlags.Ephemeral }]);
     assert.deepEqual(harness.calls.at(-1), ['timing', `button.${playerControlIds.pauseResume}`, 50, 'failed']);
 });

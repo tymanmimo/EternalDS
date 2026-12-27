@@ -1,4 +1,5 @@
 import type { Player } from 'discord-player';
+import { MessageFlags } from 'discord.js';
 import type { Client } from 'discord.js';
 import { logTiming } from '../performance';
 import {
@@ -26,6 +27,13 @@ export interface InteractionHandlerDependencies {
     now: () => number;
 }
 
+const isUnknownInteraction = (error: unknown) => {
+    return typeof error === 'object'
+        && error !== null
+        && 'code' in error
+        && (error as { code?: unknown }).code === 10062;
+};
+
 export const createInteractionHandler = (dependencies: InteractionHandlerDependencies) => (client: Client, player: Player) => {
     const activeButtonGuilds = new Set<string>();
 
@@ -34,7 +42,10 @@ export const createInteractionHandler = (dependencies: InteractionHandlerDepende
             try {
                 const guildId = interaction.guildId;
                 if (!guildId) {
-                    await interaction.reply({ content: 'This command is only available in a server', ephemeral: true });
+                    await interaction.reply({
+                        content: 'This command is only available in a server',
+                        flags: MessageFlags.Ephemeral,
+                    });
                     return;
                 }
 
@@ -44,7 +55,7 @@ export const createInteractionHandler = (dependencies: InteractionHandlerDepende
                     return;
                 }
                 if (interaction.commandName === commandNames.previous) {
-                    await interaction.deferReply({ ephemeral: true });
+                    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
                     const result = await dependencies.playPreviousTrack(guildId);
                     await interaction.editReply(result.message);
                     return;
@@ -57,18 +68,19 @@ export const createInteractionHandler = (dependencies: InteractionHandlerDepende
                 if (interaction.commandName === commandNames.stop) result = dependencies.stopPlayback(guildId);
 
                 if (result) {
-                    await interaction.reply({ content: result.message, ephemeral: true });
+                    await interaction.reply({ content: result.message, flags: MessageFlags.Ephemeral });
                 } else {
-                    await interaction.reply({ content: 'Unknown command', ephemeral: true });
+                    await interaction.reply({ content: 'Unknown command', flags: MessageFlags.Ephemeral });
                 }
             } catch (error) {
+                if (isUnknownInteraction(error)) return;
                 console.error(`[Command Error] ${interaction.commandName}:`, error);
                 const message = 'Unable to process this command';
                 if (interaction.deferred) await interaction.editReply(message).catch(() => undefined);
                 else if (interaction.replied) {
-                    await interaction.followUp({ content: message, ephemeral: true }).catch(() => undefined);
+                    await interaction.followUp({ content: message, flags: MessageFlags.Ephemeral }).catch(() => undefined);
                 } else {
-                    await interaction.reply({ content: message, ephemeral: true }).catch(() => undefined);
+                    await interaction.reply({ content: message, flags: MessageFlags.Ephemeral }).catch(() => undefined);
                 }
             }
             return;
@@ -122,7 +134,7 @@ export const createInteractionHandler = (dependencies: InteractionHandlerDepende
             }
 
             if (!result.ok) {
-                const response = { content: result.message, ephemeral: true } as const;
+                const response = { content: result.message, flags: MessageFlags.Ephemeral } as const;
                 if (interaction.deferred || interaction.replied) await interaction.followUp(response);
                 else await interaction.reply(response);
                 return;
@@ -143,9 +155,13 @@ export const createInteractionHandler = (dependencies: InteractionHandlerDepende
                 }
             }
         } catch (error) {
+            if (isUnknownInteraction(error)) {
+                timingOutcome = 'ignored';
+                return;
+            }
             timingOutcome = 'failed';
             console.error(`[Button Error] ${interaction.customId}:`, error);
-            const response = { content: 'Unable to process this control', ephemeral: true } as const;
+            const response = { content: 'Unable to process this control', flags: MessageFlags.Ephemeral } as const;
             if (interaction.deferred || interaction.replied) {
                 await interaction.followUp(response).catch(() => undefined);
             } else {
