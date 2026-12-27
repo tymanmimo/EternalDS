@@ -1,5 +1,6 @@
-import { QueueRepeatMode, useQueue } from 'discord-player';
-import type { PlayerMetadata } from './ui';
+import { GuildQueue, QueueRepeatMode, useQueue } from 'discord-player';
+import type { PlayerMetadata } from './metadata';
+import { advanceRepeatMode, type RepeatMode } from './repeat';
 
 export interface PlayerActionResult {
     ok: boolean;
@@ -22,6 +23,14 @@ interface ActionQueue {
     setRepeatMode: (mode: QueueRepeatMode) => unknown;
     delete: () => unknown;
 }
+
+const getRepeatMessage = (queue: ActionQueue, mode: RepeatMode) => {
+    if (mode === 'track') return 'Track repeat enabled';
+    if (mode === 'off') return 'Repeat disabled';
+    const playlist = queue.metadata?.collectionLoop?.playlist;
+    const label = playlist?.type === 'album' ? 'Album' : 'Playlist';
+    return `${label} repeat enabled${playlist ? `: ${playlist.title}` : ''}`;
+};
 
 export const createPlayerActions = (getQueue: (guildId: string) => ActionQueue | null | undefined) => {
     const togglePause = (guildId: string): PlayerActionResult => {
@@ -67,15 +76,14 @@ export const createPlayerActions = (getQueue: (guildId: string) => ActionQueue |
         return { ok: true, message: 'Playing the previous track' };
     };
 
-    const toggleTrackRepeat = (guildId: string): PlayerActionResult => {
+    const cycleRepeat = (guildId: string): PlayerActionResult => {
         const queue = getQueue(guildId);
         if (!queue?.currentTrack) {
             return { ok: false, message: 'Nothing is playing right now' };
         }
 
-        const enabled = queue.repeatMode !== QueueRepeatMode.TRACK;
-        queue.setRepeatMode(enabled ? QueueRepeatMode.TRACK : QueueRepeatMode.OFF);
-        return { ok: true, message: `Current track repeat ${enabled ? 'enabled' : 'disabled'}` };
+        const mode = advanceRepeatMode(queue as unknown as GuildQueue);
+        return { ok: true, message: getRepeatMessage(queue, mode) };
     };
 
     const stopPlayback = (guildId: string): PlayerActionResult => {
@@ -84,19 +92,22 @@ export const createPlayerActions = (getQueue: (guildId: string) => ActionQueue |
             return { ok: false, message: 'Nothing is playing right now' };
         }
 
-        const metadata = queue.metadata as PlayerMetadata | undefined;
+        const metadata = queue.metadata;
         const lastMessage = metadata?.lastMessage;
-        if (metadata) metadata.lastMessage = undefined;
+        if (metadata) {
+            metadata.lastMessage = undefined;
+            delete metadata.collectionLoop;
+        }
         queue.delete();
         void lastMessage?.delete().catch(() => undefined);
         return { ok: true, message: 'Playback stopped and queue cleared' };
     };
 
-    return { togglePause, skipTrack, playPreviousTrack, toggleTrackRepeat, stopPlayback };
+    return { togglePause, skipTrack, playPreviousTrack, cycleRepeat, stopPlayback };
 };
 
 /* node:coverage disable */
 const playerActions = createPlayerActions(guildId => useQueue(guildId) as unknown as ActionQueue | null);
 
-export const { togglePause, skipTrack, playPreviousTrack, toggleTrackRepeat, stopPlayback } = playerActions;
+export const { togglePause, skipTrack, playPreviousTrack, cycleRepeat, stopPlayback } = playerActions;
 /* node:coverage enable */

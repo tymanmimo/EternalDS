@@ -5,6 +5,7 @@ import { Client } from 'discord.js';
 import ffmpegPath from 'ffmpeg-static';
 import { createYoutubeStream } from '../media/youtube/stream';
 import { logger } from '../logger';
+import { handleRepeatFinish } from './repeat';
 import { handleEmptyQueue, handlePlayerStart } from './ui';
 
 export interface SetupPlayerDependencies {
@@ -13,6 +14,7 @@ export interface SetupPlayerDependencies {
     youtubeExtractor: typeof YoutubeExtractor;
     createYoutubeStream: typeof createYoutubeStream;
     handlePlayerStart: typeof handlePlayerStart;
+    handleRepeatFinish: typeof handleRepeatFinish;
     handleEmptyQueue: typeof handleEmptyQueue;
     log: (message: string) => void;
     error: (message: string) => void;
@@ -28,6 +30,9 @@ export const createPlayerSetup = (dependencies: SetupPlayerDependencies) => asyn
     });
 
     player.events.on('playerStart', dependencies.handlePlayerStart);
+    player.events.on('playerFinish', queue => {
+        dependencies.handleRepeatFinish(queue);
+    });
     player.events.on('playerError', (_queue, error, track) => {
         dependencies.error(`[Player Error] ${track.title}: ${error.message}`);
     });
@@ -53,6 +58,7 @@ export const setupPlayer = createPlayerSetup({
     youtubeExtractor: YoutubeExtractor,
     createYoutubeStream,
     handlePlayerStart,
+    handleRepeatFinish,
     handleEmptyQueue,
     log: message => logger.success(message),
     error: message => logger.error(message),

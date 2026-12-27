@@ -2,14 +2,14 @@ import type { Player } from 'discord-player';
 import type { Client } from 'discord.js';
 import { logTiming } from '../performance';
 import {
+    cycleRepeat,
     playPreviousTrack,
     skipTrack,
     stopPlayback,
     togglePause,
-    toggleTrackRepeat,
     type PlayerActionResult,
 } from '../player/actions';
-import { createPlayerControls, playerControlIds } from '../player/ui';
+import { createNowPlayingEmbed, createPlayerControls, playerControlIds } from '../player/ui';
 import { commandNames } from './commandDefinitions';
 import { playCommand } from './playCommand';
 
@@ -19,8 +19,9 @@ export interface InteractionHandlerDependencies {
     skipTrack: typeof skipTrack;
     stopPlayback: typeof stopPlayback;
     togglePause: typeof togglePause;
-    toggleTrackRepeat: typeof toggleTrackRepeat;
+    cycleRepeat: typeof cycleRepeat;
     createPlayerControls: typeof createPlayerControls;
+    createNowPlayingEmbed: typeof createNowPlayingEmbed;
     logTiming: typeof logTiming;
     now: () => number;
 }
@@ -51,7 +52,7 @@ export const createInteractionHandler = (dependencies: InteractionHandlerDepende
 
                 let result: PlayerActionResult | undefined;
                 if (interaction.commandName === commandNames.pause) result = dependencies.togglePause(guildId);
-                if (interaction.commandName === commandNames.repeat) result = dependencies.toggleTrackRepeat(guildId);
+                if (interaction.commandName === commandNames.repeat) result = dependencies.cycleRepeat(guildId);
                 if (interaction.commandName === commandNames.skip) result = dependencies.skipTrack(guildId);
                 if (interaction.commandName === commandNames.stop) result = dependencies.stopPlayback(guildId);
 
@@ -104,8 +105,8 @@ export const createInteractionHandler = (dependencies: InteractionHandlerDepende
                 case playerControlIds.pauseResume:
                     result = dependencies.togglePause(guildId);
                     break;
-                case playerControlIds.repeatTrack:
-                    result = dependencies.toggleTrackRepeat(guildId);
+                case playerControlIds.repeat:
+                    result = dependencies.cycleRepeat(guildId);
                     break;
                 case playerControlIds.skip:
                     await interaction.deferUpdate();
@@ -132,7 +133,14 @@ export const createInteractionHandler = (dependencies: InteractionHandlerDepende
                 const components = currentQueue?.currentTrack
                     ? [dependencies.createPlayerControls(currentQueue)]
                     : [];
-                await interaction.update({ components });
+                if (interaction.customId === playerControlIds.repeat && currentQueue?.currentTrack) {
+                    await interaction.update({
+                        embeds: [dependencies.createNowPlayingEmbed(currentQueue, currentQueue.currentTrack)],
+                        components,
+                    });
+                } else {
+                    await interaction.update({ components });
+                }
             }
         } catch (error) {
             timingOutcome = 'failed';
@@ -157,8 +165,9 @@ export const registerInteractionHandler = createInteractionHandler({
     skipTrack,
     stopPlayback,
     togglePause,
-    toggleTrackRepeat,
+    cycleRepeat,
     createPlayerControls,
+    createNowPlayingEmbed,
     logTiming,
     now: () => performance.now(),
 });

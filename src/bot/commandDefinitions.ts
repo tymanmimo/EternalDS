@@ -28,7 +28,7 @@ export const commandDefinitions = [
         .setDescription('Go back to the previous track'),
     new SlashCommandBuilder()
         .setName(commandNames.repeat)
-        .setDescription('Toggle repeat for the current track'),
+        .setDescription('Cycle repeat mode: off, current track, or playlist'),
     new SlashCommandBuilder()
         .setName(commandNames.stop)
         .setDescription('Stop music and clear the queue'),

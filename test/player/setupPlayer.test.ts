@@ -40,6 +40,7 @@ test('player setup loads extractors, stream factory, and event handlers', async 
         youtubeExtractor: asYoutubeExtractor(YoutubeExtractor),
         createYoutubeStream: asYoutubeStreamFactory(async (...args: unknown[]) => { calls.push(['stream', ...args]); return 'stream'; }),
         handlePlayerStart: async () => undefined,
+        handleRepeatFinish: queue => { calls.push(['finish', queue]); },
         handleEmptyQueue: async () => undefined,
         log: (message: string) => { calls.push(['log', message]); },
         error: (message: string) => { calls.push(['error', message]); },
@@ -49,14 +50,16 @@ test('player setup loads extractors, stream factory, and event handlers', async 
     const client = { id: 'client' };
     assert.equal(await setup(asClient(client)), player);
     assert.deepEqual(calls.slice(0, 3), [['create', client], ['load', ['default']], ['register', YoutubeExtractor]]);
-    assert.deepEqual([...handlers.keys()], ['playerStart', 'playerError', 'playerSkip', 'emptyQueue', 'error']);
+    assert.deepEqual([...handlers.keys()], ['playerStart', 'playerFinish', 'playerError', 'playerSkip', 'emptyQueue', 'error']);
     const stream = player.stream;
     if (!stream) throw new Error('Stream factory was not registered');
     assert.equal(await stream({ url: 'url', live: true }), 'stream');
 
+    handlers.get('playerFinish')?.({ id: 'queue' }, { title: 'Song' });
     handlers.get('playerError')?.(null, new Error('broken'), { title: 'Song' });
     handlers.get('playerSkip')?.(null, { title: 'Song' }, 'bad', 'details');
     handlers.get('error')?.(null, new Error('queue broken'));
+    assert.ok(calls.some(call => call[0] === 'finish' && (call[1] as { id?: string }).id === 'queue'));
     assert.ok(calls.some(call => call[1] === '[Player Error] Song: broken'));
     assert.ok(calls.some(call => call[1] === '[Player Skip] Song (bad): details'));
     assert.ok(calls.some(call => call[1] === '[Queue Error] queue broken'));

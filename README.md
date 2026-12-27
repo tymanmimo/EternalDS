@@ -14,7 +14,7 @@ message buttons for controlling music playback in voice channels.
 -   Pause / Resume playback
 -   Skip current track
 -   Go back to previous track
--   Repeat the current track indefinitely
+-   Cycle repeat modes for the current track, album, or playlist
 -   Stop playback and clear queue
 -   Interactive control buttons under the now playing message
 -   Reusable now playing message with low-latency controls
@@ -212,7 +212,7 @@ using `/play`.
 | `/pause` | Pause or resume playback |
 | `/skip` | Skip the current track |
 | `/previous` | Play the previous track |
-| `/repeat` | Toggle repeat for the current track |
+| `/repeat` | Cycle repeat mode: off, current track, or playlist |
 | `/stop` | Stop playback and clear the queue |
 
 ## Project Structure

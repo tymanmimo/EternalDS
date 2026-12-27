@@ -10,11 +10,13 @@ const ok = { ok: true, message: 'ok' };
 type FakeInteraction = ReturnType<typeof command> | ReturnType<typeof button>;
 type InteractionListener = (interaction: FakeInteraction) => Promise<void>;
 
-type FakeDependencies = Omit<HandlerDependencies, 'createPlayerControls'> & {
+type FakeDependencies = Omit<HandlerDependencies, 'createPlayerControls' | 'createNowPlayingEmbed'> & {
     createPlayerControls: (current: unknown) => unknown;
+    createNowPlayingEmbed: (current: unknown, track: unknown) => unknown;
 };
 
 const asControlFactory = (value: FakeDependencies['createPlayerControls']) => value as unknown as HandlerDependencies['createPlayerControls'];
+const asEmbedFactory = (value: FakeDependencies['createNowPlayingEmbed']) => value as unknown as HandlerDependencies['createNowPlayingEmbed'];
 const asClient = (value: object) => value as unknown as Parameters<RegisterHandler>[0];
 const asPlayer = (value: object) => value as unknown as Parameters<RegisterHandler>[1];
 const asListener = (value: unknown) => value as InteractionListener;
@@ -32,8 +34,9 @@ const createHarness = (
         skipTrack: guild => { calls.push(['skip', guild]); return ok; },
         stopPlayback: guild => { calls.push(['stop', guild]); return ok; },
         togglePause: guild => { calls.push(['pause', guild]); return ok; },
-        toggleTrackRepeat: guild => { calls.push(['repeat', guild]); return ok; },
+        cycleRepeat: guild => { calls.push(['repeat', guild]); return ok; },
         createPlayerControls: current => ({ current }),
+        createNowPlayingEmbed: (current, track) => ({ current, track }),
         logTiming: (...args) => { calls.push(['timing', ...args]); },
         now: () => 50,
         ...overrides,
@@ -41,6 +44,7 @@ const createHarness = (
     const dependencies = {
         ...fakeDependencies,
         createPlayerControls: asControlFactory(fakeDependencies.createPlayerControls),
+        createNowPlayingEmbed: asEmbedFactory(fakeDependencies.createNowPlayingEmbed),
     } satisfies HandlerDependencies;
     const client = {
         on: (name: string, listener: unknown) => {
@@ -128,6 +132,26 @@ test('button routing updates controls and acknowledges action failures', async (
         ['deferUpdate'],
         ['followUp', { content: 'cannot skip', ephemeral: true }],
     ]);
+});
+
+test('repeat command and button cycle modes and refresh the now-playing embed', async () => {
+    const harness = createHarness();
+    const repeat = command('repeat');
+    await harness.invoke(repeat);
+    assert.deepEqual(repeat.calls, [['reply', { content: 'ok', ephemeral: true }]]);
+    assert.equal(harness.calls[0]?.[0], 'repeat');
+
+    const buttonHarness = createHarness({}, { currentTrack: { title: 'Song' } });
+    const interaction = button(playerControlIds.repeat);
+    await buttonHarness.invoke(interaction);
+    assert.equal(buttonHarness.calls[0]?.[0], 'repeat');
+    assert.deepEqual(interaction.calls, [[
+        'update',
+        {
+            embeds: [{ current: { currentTrack: { title: 'Song' } }, track: { title: 'Song' } }],
+            components: [{ current: { currentTrack: { title: 'Song' } } }],
+        },
+    ]]);
 });
 
 test('button routing clears stale controls when the queue is empty', async () => {
