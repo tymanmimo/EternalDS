@@ -31,6 +31,7 @@ jobs:
         run: npm ci
         env:
           YOUTUBE_DL_SKIP_PYTHON_CHECK: '1'
+          YOUTUBE_DL_SKIP_DOWNLOAD: '1'
 
       - name: Type-check
         run: npm run typecheck
